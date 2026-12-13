@@ -474,3 +474,428 @@ connect();
 
 </body>
 </html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080d18">
+<title>NEXORA v2.0</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:15px;
+ background:#080d18;color:#e8edf7;
+ font-family:Arial,sans-serif
+}
+header{
+ display:flex;justify-content:space-between;
+ align-items:center;margin-bottom:22px
+}
+.logo{font-size:30px;font-weight:bold;color:#21d69a}
+.sub{font-size:11px;color:#8999b3;margin-top:5px}
+.status{font-size:12px;color:#21d69a}
+select,button{
+ background:#111c30;color:#e8edf7;
+ border:1px solid #26334a;border-radius:12px;
+ padding:14px;font-size:15px
+}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{
+ background:#0e1728;border:1px solid #1b2940;
+ border-radius:18px;padding:20px;margin-top:14px;
+ min-width:0
+}
+.small{font-size:12px;color:#8999b3}
+.price{font-size:32px;font-weight:bold;margin:18px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.value{font-size:25px;font-weight:bold;margin-top:12px}
+.green{color:#21d69a}
+.red{color:#ff6478}
+.gold{color:#ffc857}
+.bar{
+ display:flex;height:12px;border-radius:20px;
+ overflow:hidden;background:#29354a;margin:20px 0
+}
+.buybar{background:#138c68}
+.sellbar{background:#ad394c}
+h3{font-size:16px;margin:0 0 14px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+td,th{
+ padding:10px 3px;text-align:right;
+ border-bottom:1px solid #26334a
+}
+td:first-child,th:first-child{text-align:left}
+th{color:#8999b3}
+.signal{font-size:21px;font-weight:bold;margin:12px 0}
+.note{font-size:12px;color:#8999b3;line-height:1.6}
+button{cursor:pointer}
+button:active{opacity:.7}
+.full{width:100%;margin-top:12px}
+select{width:100%;min-width:0}
+#message{font-size:12px;color:#ffc857;margin-top:10px}
+@media(max-width:380px){
+ body{padding:10px}
+ .price{font-size:27px}
+ .value{font-size:21px}
+ .card{padding:14px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+ <div>
+  <div class="logo">NEXORA</div>
+  <div class="sub">AI CRYPTO ORDERBOOK ANALYZER v2.0</div>
+ </div>
+ <div class="status" id="status">● CONNECTING</div>
+</header>
+
+<div class="controls">
+ <select id="exchange">
+  <option value="binance">BINANCE</option>
+  <option value="bybit">BYBIT</option>
+ </select>
+
+ <select id="pair">
+  <option>BTCUSDT</option>
+  <option>ETHUSDT</option>
+  <option>BNBUSDT</option>
+  <option>SOLUSDT</option>
+  <option>XRPUSDT</option>
+  <option>ADAUSDT</option>
+  <option>DOGEUSDT</option>
+  <option>TRXUSDT</option>
+  <option>AVAXUSDT</option>
+  <option>LINKUSDT</option>
+  <option>DOTUSDT</option>
+  <option>LTCUSDT</option>
+  <option>BCHUSDT</option>
+  <option>ETCUSDT</option>
+  <option>ATOMUSDT</option>
+  <option>NEARUSDT</option>
+  <option>APTUSDT</option>
+  <option>SUIUSDT</option>
+  <option>ARBUSDT</option>
+  <option>OPUSDT</option>
+  <option>INJUSDT</option>
+  <option>FILUSDT</option>
+  <option>ICPUSDT</option>
+  <option>UNIUSDT</option>
+  <option>AAVEUSDT</option>
+  <option>PEPEUSDT</option>
+  <option>SHIBUSDT</option>
+  <option>WIFUSDT</option>
+  <option>TONUSDT</option>
+  <option>RENDERUSDT</option>
+  <option>FETUSDT</option>
+  <option>SEIUSDT</option>
+ </select>
+</div>
+
+<div class="card">
+ <div class="small">LIVE MARKET PRICE</div>
+ <div class="price" id="price">Loading...</div>
+ <div class="small" id="market">SPOT MARKET</div>
+</div>
+
+<div class="grid">
+ <div class="card">
+  <div class="small">BUY VOLUME (USDT)</div>
+  <div class="value green" id="buyVol">--</div>
+  <div class="small" id="buyCount">Levels: --</div>
+ </div>
+ <div class="card">
+  <div class="small">SELL VOLUME (USDT)</div>
+  <div class="value red" id="sellVol">--</div>
+  <div class="small" id="sellCount">Levels: --</div>
+ </div>
+</div>
+
+<div class="card">
+ <h3>BUY / SELL PRESSURE</h3>
+ <div class="bar">
+  <div class="buybar" id="buyBar"></div>
+  <div class="sellbar" id="sellBar"></div>
+ </div>
+ <div class="grid">
+  <div class="green" id="buyPct">BUY --%</div>
+  <div class="red" style="text-align:right" id="sellPct">SELL --%</div>
+ </div>
+ <p class="note">Based on visible order book quote volume.</p>
+</div>
+
+<div class="grid">
+ <div class="card">
+  <div class="small gold">BUY WHALE LEVELS</div>
+  <div class="value gold" id="buyWhale">0</div>
+  <div class="small">Per level ≥ $100K</div>
+ </div>
+ <div class="card">
+  <div class="small gold">SELL WHALE LEVELS</div>
+  <div class="value gold" id="sellWhale">0</div>
+  <div class="small">Per level ≥ $100K</div>
+ </div>
+</div>
+
+<div class="card">
+ <h3>ORDER BOOK DEPTH</h3>
+ <div class="grid">
+  <div>
+   <div class="green">BUY ORDERS</div>
+   <table>
+    <thead><tr><th>Price</th><th>USDT</th></tr></thead>
+    <tbody id="bids"></tbody>
+   </table>
+  </div>
+  <div>
+   <div class="red">SELL ORDERS</div>
+   <table>
+    <thead><tr><th>Price</th><th>USDT</th></tr></thead>
+    <tbody id="asks"></tbody>
+   </table>
+  </div>
+ </div>
+</div>
+
+<div class="card">
+ <h3>AI MARKET ANALYSIS</h3>
+ <div class="small">MARKET DIRECTION</div>
+ <div class="signal" id="signal">ANALYZING...</div>
+ <p class="note" id="explanation">
+ Waiting for live order book data.
+ </p>
+</div>
+
+<div class="card">
+ <h3>SPOT TRADE PLAN</h3>
+ <div class="small">REFERENCE ENTRY PRICE</div>
+ <div class="value" id="entry">--</div>
+ <div class="small">ILLUSTRATIVE STOP LOSS</div>
+ <div class="value red" id="stop">--</div>
+ <div class="small">ILLUSTRATIVE TAKE PROFIT</div>
+ <div class="value green" id="target">--</div>
+ <p class="note" id="risk">
+ These are preliminary reference levels, not validated trade signals.
+ </p>
+</div>
+
+<div class="card">
+ <h3>AI ASSISTANT</h3>
+ <p class="note" id="assistant">
+ The rule-based assistant will explain the current market data.
+ </p>
+ <button class="full" onclick="loadData()">REFRESH ANALYSIS</button>
+ <div id="message"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let busy = false;
+let lastData = null;
+
+function money(n){
+ return '$'+Number(n).toLocaleString('en-US',{
+  maximumFractionDigits:2
+ });
+}
+
+function qty(n){
+ return Number(n).toLocaleString('en-US',{
+  maximumFractionDigits:5
+ });
+}
+
+function formatPrice(n){
+ return Number(n).toLocaleString('en-US',{
+  maximumFractionDigits:8
+ });
+}
+
+async function getBook(){
+ const pair=$('pair').value;
+ const exchange=$('exchange').value;
+
+ let url;
+
+ if(exchange==='binance'){
+  url='https://api.binance.com/api/v3/depth?symbol='
+   +pair+'&limit=1000';
+ }else{
+  url='https://api.bybit.com/v5/market/orderbook?category=spot&symbol='
+   +pair+'&limit=200';
+ }
+
+ const response=await fetch(url);
+ if(!response.ok) throw Error('API HTTP '+response.status);
+
+ const json=await response.json();
+
+ if(exchange==='binance'){
+  return {
+   bids:json.bids,
+   asks:json.asks
+  };
+ }
+
+ if(json.retCode!==0) throw Error(json.retMsg);
+
+ return {
+  bids:json.result.b,
+  asks:json.result.a
+ };
+}
+
+function analyze(book){
+ const bids=book.bids;
+ const asks=book.asks;
+
+ if(!bids.length||!asks.length)
+  throw Error('Empty order book');
+
+ const bidVolume=bids.reduce(
+  (s,x)=>s+Number(x[0])*Number(x[1]),0
+ );
+
+ const askVolume=asks.reduce(
+  (s,x)=>s+Number(x[0])*Number(x[1]),0
+ );
+
+ const total=bidVolume+askVolume;
+
+ const buyPct=total?bidVolume/total*100:0;
+ const sellPct=100-buyPct;
+
+ const buyWhales=bids.filter(
+  x=>Number(x[0])*Number(x[1])>=100000
+ );
+
+ const sellWhales=asks.filter(
+  x=>Number(x[0])*Number(x[1])>=100000
+ );
+
+ const bestBid=Number(bids[0][0]);
+ const bestAsk=Number(asks[0][0]);
+ const mid=(bestBid+bestAsk)/2;
+
+ let direction='NEUTRAL';
+ let reason='Buy/Sell volume is relatively balanced.';
+
+ if(buyPct>=60){
+  direction='BULLISH PRESSURE';
+  reason='Visible bid volume is significantly higher.';
+ }else if(sellPct>=60){
+  direction='BEARISH PRESSURE';
+  reason='Visible ask volume is significantly higher.';
+ }
+
+ return {
+  bids,asks,bidVolume,askVolume,
+  buyPct,sellPct,buyWhales,sellWhales,
+  bestBid,bestAsk,mid,direction,reason
+ };
+}
+
+function drawRows(id,levels){
+ $(id).innerHTML=levels.slice(0,10).map(x=>
+  '<tr><td>'+formatPrice(x[0])+
+  '</td><td>'+money(Number(x[0])*Number(x[1]))+
+  '</td></tr>'
+ ).join('');
+}
+
+function updateUI(d){
+ const exchange=$('exchange').value.toUpperCase();
+ const pair=$('pair').value;
+
+ $('status').textContent='● LIVE DATA';
+ $('status').style.color='#21d69a';
+
+ $('price').textContent=money(d.mid);
+ $('market').textContent=exchange+' • '+pair+' • SPOT';
+
+ $('buyVol').textContent=money(d.bidVolume);
+ $('sellVol').textContent=money(d.askVolume);
+
+ $('buyCount').textContent='Levels: '+d.bids.length;
+ $('sellCount').textContent='Levels: '+d.asks.length;
+
+ $('buyPct').textContent='BUY '+d.buyPct.toFixed(1)+'%';
+ $('sellPct').textContent='SELL '+d.sellPct.toFixed(1)+'%';
+
+ $('buyBar').style.width=d.buyPct+'%';
+ $('sellBar').style.width=d.sellPct+'%';
+
+ $('buyWhale').textContent=d.buyWhales.length;
+ $('sellWhale').textContent=d.sellWhales.length;
+
+ drawRows('bids',d.bids);
+ drawRows('asks',d.asks);
+
+ $('signal').textContent=d.direction;
+ $('signal').style.color=
+  d.buyPct>=60?'#21d69a':
+  d.sellPct>=60?'#ff6478':'#ffc857';
+
+ $('explanation').textContent=
+  d.reason+' This is an order-book snapshot, not a confirmed trend.';
+
+ $('entry').textContent=money(d.mid);
+ $('stop').textContent=money(d.mid*0.98);
+ $('target').textContent=money(d.mid*1.04);
+
+ $('risk').textContent=
+  'Illustrative example only: 2% below and 4% above the mid-price. '+
+  'These levels are not calculated from technical support/resistance.';
+
+ $('assistant').textContent=
+  pair+' on '+exchange+
+  ': visible bid volume is '+money(d.bidVolume)+
+  ', and visible ask volume is '+money(d.askVolume)+
+  '. Buy pressure is '+d.buyPct.toFixed(1)+
+  '%. Detected whale levels: '+d.buyWhales.length+
+  ' bid and '+d.sellWhales.length+
+  ' ask. '+d.reason+
+  ' Check price trend, spread, liquidity and support/resistance before trading.';
+
+ $('message').textContent=
+  'Last updated: '+new Date().toLocaleTimeString();
+
+ lastData=d;
+}
+
+async function loadData(){
+ if(busy)return;
+ busy=true;
+
+ $('status').textContent='● UPDATING';
+ $('status').style.color='#ffc857';
+
+ try{
+  const book=await getBook();
+  const data=analyze(book);
+  updateUI(data);
+ }catch(error){
+  $('status').textContent='● CONNECTION ERROR';
+  $('status').style.color='#ff6478';
+  $('message').textContent=
+   error.message+'. Check internet, pair availability or API limits.';
+ }finally{
+  busy=false;
+ }
+}
+
+$('exchange').addEventListener('change',loadData);
+$('pair').addEventListener('change',loadData);
+
+loadData();
+setInterval(loadData,5000);
+</script>
+
+</body>
+</html>
+
