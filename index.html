@@ -1,0 +1,444 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080d18">
+<title>NEXORA OrderBook</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:15px;
+ background:#080d18;color:#e8edf7;
+ font-family:Arial,sans-serif;
+}
+header{
+ display:flex;justify-content:space-between;
+ align-items:center;margin-bottom:20px;
+}
+.logo{font-size:26px;font-weight:bold;color:#21d69a}
+.sub{font-size:10px;color:#8999b3;margin-top:5px}
+.status{font-size:11px;color:#ffc857}
+.controls{display:flex;gap:10px;margin-bottom:15px}
+select{
+ flex:1;min-width:0;padding:12px;
+ background:#172238;color:white;
+ border:1px solid #34435c;border-radius:8px;
+}
+.card{
+ background:#111c30;border:1px solid #25344d;
+ border-radius:12px;padding:15px;margin-bottom:12px;
+}
+.label{font-size:12px;color:#92a0b8}
+.price{font-size:27px;font-weight:bold;margin:12px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.number{font-size:22px;font-weight:bold;margin-top:9px}
+.green{color:#21d69a}
+.red{color:#ff6478}
+.yellow{color:#ffc857}
+.title{font-size:16px;font-weight:bold;margin-bottom:14px}
+.small{font-size:11px;color:#8999b3}
+.bar{
+ display:flex;height:10px;overflow:hidden;
+ background:#29354a;border-radius:10px;
+}
+.buybar{background:#18bd86}
+.sellbar{background:#f05268}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{
+ padding:10px 3px;text-align:right;
+ border-bottom:1px solid #26334a;
+}
+th{color:#8999b3}
+th:first-child,td:first-child{text-align:left}
+.footer{text-align:center;color:#66748e;font-size:11px;padding:20px}
+</style>
+</head>
+
+<body>
+
+<header>
+ <div>
+  <div class="logo">NEXORA</div>
+  <div class="sub">CRYPTO ORDERBOOK ANALYZER</div>
+ </div>
+ <div class="status" id="status">● CONNECTING</div>
+</header>
+
+<div class="controls">
+ <select id="exchange">
+  <option value="binance">BINANCE</option>
+  <option value="bybit">BYBIT</option>
+ </select>
+
+ <select id="symbol">
+  <option value="BTCUSDT">BTC/USDT</option>
+  <option value="ETHUSDT">ETH/USDT</option>
+ </select>
+</div>
+
+<div class="card">
+ <div class="label">LIVE MARKET PRICE</div>
+ <div class="price" id="price">Loading...</div>
+ <div class="small" id="source">Waiting for data</div>
+</div>
+
+<div class="grid">
+ <div class="card">
+  <div class="label green">BUY LEVELS</div>
+  <div class="number green" id="buyCount">0</div>
+ </div>
+
+ <div class="card">
+  <div class="label red">SELL LEVELS</div>
+  <div class="number red" id="sellCount">0</div>
+ </div>
+
+ <div class="card">
+  <div class="label green">BUY VOLUME</div>
+  <div class="number green" id="buyVol">$0</div>
+ </div>
+
+ <div class="card">
+  <div class="label red">SELL VOLUME</div>
+  <div class="number red" id="sellVol">$0</div>
+ </div>
+</div>
+
+<div class="card">
+ <div class="title">BUY / SELL PRESSURE</div>
+
+ <div class="bar">
+  <div class="buybar" id="buyBar" style="width:50%"></div>
+  <div class="sellbar" id="sellBar" style="width:50%"></div>
+ </div>
+
+ <div style="display:flex;justify-content:space-between;margin-top:12px">
+  <span class="green" id="buyPercent">BUY 50%</span>
+  <span class="red" id="sellPercent">SELL 50%</span>
+ </div>
+
+ <p class="small">Based on visible order book volume.</p>
+</div>
+
+<div class="grid">
+ <div class="card">
+  <div class="label yellow">BUY WHALE LEVELS</div>
+  <div class="number yellow" id="buyWhale">0</div>
+  <div class="small">$100K or more per level</div>
+ </div>
+
+ <div class="card">
+  <div class="label yellow">SELL WHALE LEVELS</div>
+  <div class="number yellow" id="sellWhale">0</div>
+  <div class="small">$100K or more per level</div>
+ </div>
+</div>
+
+<div class="card">
+ <div class="title">LIVE ORDER BOOK</div>
+ <div class="small">Top 20 visible price levels</div>
+
+ <table>
+  <thead>
+   <tr>
+    <th>PRICE</th>
+    <th>QUANTITY</th>
+    <th>VALUE</th>
+   </tr>
+  </thead>
+
+  <tbody id="asks"></tbody>
+
+  <tbody>
+   <tr>
+    <td colspan="3" style="text-align:center;color:#ffc857">
+     MARKET PRICE
+    </td>
+   </tr>
+  </tbody>
+
+  <tbody id="bids"></tbody>
+ </table>
+</div>
+
+<div class="card">
+ <div class="title">WHALE DETECTOR</div>
+ <div class="small">Large visible price levels</div>
+ <div id="whales" style="margin-top:12px">
+  Waiting for market data...
+ </div>
+</div>
+
+<div class="footer">
+ NEXORA ORDERBOOK v1.0<br><br>
+ Public Exchange Data<br>
+ Not Financial Advice
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let socket=null;
+let reconnectTimer=null;
+let bids=[];
+let asks=[];
+let lastPrice=0;
+let exchange="binance";
+let symbol="BTCUSDT";
+const whaleLimit=100000;
+
+function money(n){
+ if(n>=1e9)return "$"+(n/1e9).toFixed(2)+"B";
+ if(n>=1e6)return "$"+(n/1e6).toFixed(2)+"M";
+ if(n>=1e3)return "$"+(n/1e3).toFixed(2)+"K";
+ return "$"+n.toFixed(2);
+}
+
+function priceFormat(n){
+ return Number(n).toLocaleString("en-US",{
+  minimumFractionDigits:2,
+  maximumFractionDigits:4
+ });
+}
+
+function status(text,color){
+ $("status").textContent="● "+text;
+ $("status").style.color=color;
+}
+
+function connect(){
+ clearTimeout(reconnectTimer);
+
+ if(socket){
+  socket.onclose=null;
+  socket.close();
+ }
+
+ bids=[];
+ asks=[];
+ lastPrice=0;
+ render();
+
+ status("CONNECTING","#ffc857");
+
+ if(exchange==="binance"){
+  connectBinance();
+ }else{
+  connectBybit();
+ }
+}
+
+function connectBinance(){
+ const s=symbol.toLowerCase();
+
+ const url=
+ "wss://stream.binance.com:9443/stream?streams="+
+ s+"@depth20@100ms/"+s+"@ticker";
+
+ socket=new WebSocket(url);
+
+ socket.onopen=()=>{
+  status("BINANCE LIVE","#21d69a");
+ };
+
+ socket.onmessage=e=>{
+  const msg=JSON.parse(e.data);
+  const data=msg.data;
+
+  if(msg.stream.endsWith("@ticker")){
+   lastPrice=Number(data.c);
+  }
+
+  if(msg.stream.includes("@depth")){
+   bids=data.bids.map(x=>[
+    Number(x[0]),Number(x[1])
+   ]);
+
+   asks=data.asks.map(x=>[
+    Number(x[0]),Number(x[1])
+   ]);
+  }
+
+  render();
+ };
+
+ socket.onerror=()=>{
+  status("CONNECTION ERROR","#ff6478");
+ };
+
+ socket.onclose=()=>{
+  status("RECONNECTING","#ffc857");
+  reconnectTimer=setTimeout(connect,3000);
+ };
+}
+
+function connectBybit(){
+ socket=new WebSocket(
+  "wss://stream.bybit.com/v5/public/linear"
+ );
+
+ socket.onopen=()=>{
+  status("BYBIT LIVE","#21d69a");
+
+  socket.send(JSON.stringify({
+   op:"subscribe",
+   args:[
+    "orderbook.50."+symbol,
+    "tickers."+symbol
+   ]
+  }));
+ };
+
+ socket.onmessage=e=>{
+  const msg=JSON.parse(e.data);
+
+  if(msg.topic?.startsWith("tickers.")){
+   if(msg.data.lastPrice){
+    lastPrice=Number(msg.data.lastPrice);
+   }
+  }
+
+  if(msg.topic?.startsWith("orderbook.")){
+   if(msg.type==="snapshot"){
+    bids=msg.data.b.map(x=>[
+     Number(x[0]),Number(x[1])
+    ]);
+
+    asks=msg.data.a.map(x=>[
+     Number(x[0]),Number(x[1])
+    ]);
+   }
+
+   if(msg.type==="delta"){
+    updateSide(bids,msg.data.b,true);
+    updateSide(asks,msg.data.a,false);
+   }
+  }
+
+  render();
+ };
+
+ socket.onerror=()=>{
+  status("CONNECTION ERROR","#ff6478");
+ };
+
+ socket.onclose=()=>{
+  status("RECONNECTING","#ffc857");
+  reconnectTimer=setTimeout(connect,3000);
+ };
+}
+
+function updateSide(side,updates,isBid){
+ updates.forEach(x=>{
+  const p=Number(x[0]);
+  const q=Number(x[1]);
+
+  const i=side.findIndex(v=>v[0]===p);
+
+  if(q===0){
+   if(i!==-1)side.splice(i,1);
+  }else if(i!==-1){
+   side[i][1]=q;
+  }else{
+   side.push([p,q]);
+  }
+ });
+
+ side.sort((a,b)=>isBid?b[0]-a[0]:a[0]-b[0]);
+
+ side.length=Math.min(side.length,200);
+}
+
+function render(){
+ const buyValue=bids.reduce(
+  (s,x)=>s+x[0]*x[1],0
+ );
+
+ const sellValue=asks.reduce(
+  (s,x)=>s+x[0]*x[1],0
+ );
+
+ const total=buyValue+sellValue;
+
+ const buyPct=total?buyValue/total*100:50;
+ const sellPct=100-buyPct;
+
+ $("price").textContent=lastPrice
+  ? "$"+priceFormat(lastPrice)
+  :"Waiting...";
+
+ $("source").textContent=
+  exchange.toUpperCase()+" • "+symbol;
+
+ $("buyCount").textContent=bids.length;
+ $("sellCount").textContent=asks.length;
+
+ $("buyVol").textContent=money(buyValue);
+ $("sellVol").textContent=money(sellValue);
+
+ $("buyBar").style.width=buyPct+"%";
+ $("sellBar").style.width=sellPct+"%";
+
+ $("buyPercent").textContent="BUY "+buyPct.toFixed(1)+"%";
+ $("sellPercent").textContent="SELL "+sellPct.toFixed(1)+"%";
+
+ const bw=bids.filter(x=>x[0]*x[1]>=whaleLimit);
+ const sw=asks.filter(x=>x[0]*x[1]>=whaleLimit);
+
+ $("buyWhale").textContent=bw.length;
+ $("sellWhale").textContent=sw.length;
+
+ $("bids").innerHTML=bids.slice(0,20).map(x=>`
+  <tr>
+   <td class="green">${priceFormat(x[0])}</td>
+   <td>${x[1].toFixed(5)}</td>
+   <td>${money(x[0]*x[1])}</td>
+  </tr>
+ `).join("");
+
+ $("asks").innerHTML=asks.slice(0,20).reverse().map(x=>`
+  <tr>
+   <td class="red">${priceFormat(x[0])}</td>
+   <td>${x[1].toFixed(5)}</td>
+   <td>${money(x[0]*x[1])}</td>
+  </tr>
+ `).join("");
+
+ const whales=[
+  ...bw.map(x=>({side:"BUY",x})),
+  ...sw.map(x=>({side:"SELL",x}))
+ ].sort((a,b)=>b.x[0]*b.x[1]-a.x[0]*a.x[1]);
+
+ $("whales").innerHTML=whales.length?
+  whales.map(w=>`
+   <div style="padding:10px 0;border-bottom:1px solid #26334a">
+    <span class="${w.side==="BUY"?"green":"red"}">
+     ${w.side}
+    </span>
+    ${priceFormat(w.x[0])}
+    <span class="yellow" style="float:right">
+     ${money(w.x[0]*w.x[1])}
+    </span>
+   </div>
+  `).join("")
+  :"No whale levels detected.";
+}
+
+$("exchange").addEventListener("change",e=>{
+ exchange=e.target.value;
+ connect();
+});
+
+$("symbol").addEventListener("change",e=>{
+ symbol=e.target.value;
+ connect();
+});
+
+connect();
+</script>
+
+</body>
+</html>
